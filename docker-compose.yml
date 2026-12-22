@@ -70,6 +70,7 @@ services:
       LLM_MODEL: ${LLM_MODEL:-fake-triage}
       LLM_API_KEY: ${LLM_API_KEY:-unused}
       USER_RATE_LIMIT: ${USER_RATE_LIMIT:-120}
+      LOGIN_RATE_LIMIT: ${LOGIN_RATE_LIMIT:-10}
       TRUST_PROXY_HOPS: "1"
     depends_on:
       disputes: { condition: service_healthy }
