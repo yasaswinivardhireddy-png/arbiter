@@ -1,0 +1,36 @@
+# Local cluster and CI (kind). Uses images built locally and the fake LLM instead of a real model.
+# CI writes secrets.env with random values (see secrets.env.example); it is never committed.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: arbiter
+resources:
+  - ../../base
+  - fake-llm.yaml
+images:
+  - name: arbiter/disputes-service
+    newTag: local
+  - name: arbiter/gateway
+    newTag: local
+  - name: arbiter/web
+    newTag: local
+configMapGenerator:
+  - name: arbiter-env
+    behavior: merge
+    literals:
+      - LLM_BASE_URL=http://fake-llm:8090/v1
+      - LLM_MODEL=fake-triage
+secretGenerator:
+  - name: arbiter-secrets
+    envs:
+      - secrets.env
+    options:
+      disableNameSuffixHash: true
+patches:
+  # One replica each is enough on a CI runner.
+  - target:
+      kind: Deployment
+      name: "(disputes-service|gateway|web)"
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 1

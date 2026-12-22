@@ -1,0 +1,89 @@
+# Full stack on one machine:  docker compose up --build
+#   web console  http://localhost:3000   (log in as kim@arbiter.test / arbiter-demo)
+#   gateway API  http://localhost:8080
+# The LLM is an OpenAI-compatible fake by default. To use a real model, set LLM_BASE_URL, LLM_MODEL
+# and LLM_API_KEY (or LLM_PROVIDER=gemini) in your shell or a .env file.
+name: arbiter
+
+x-hardening: &hardening
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: ["ALL"]
+  tmpfs: ["/tmp"]
+
+services:
+  mongo:
+    image: mongo:7.0
+    command: ["--quiet", "--bind_ip_all"]
+    volumes: ["mongo-data:/data/db"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  disputes:
+    build: ./disputes-service
+    image: arbiter/disputes-service:local
+    <<: *hardening
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/arbiter
+      SERVICE_TOKEN: ${SERVICE_TOKEN:-compose-service-token-0123456789}
+    depends_on:
+      mongo: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8081/actuator/health/readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 20s
+
+  fake-llm:
+    build: ./gateway
+    image: arbiter/gateway:local
+    <<: *hardening
+    command: ["node", "--disable-warning=ExperimentalWarning", "scripts/fake-llm.ts"]
+    environment:
+      PORT: "8090"
+
+  gateway:
+    build: ./gateway
+    image: arbiter/gateway:local
+    <<: *hardening
+    ports: ["8080:8080"]
+    environment:
+      DISPUTES_URL: http://disputes:8081
+      SERVICE_TOKEN: ${SERVICE_TOKEN:-compose-service-token-0123456789}
+      JWT_SECRET: ${JWT_SECRET:-compose-jwt-secret-change-me-0123456789}
+      REDIS_URL: redis://redis:6379
+      LLM_PROVIDER: ${LLM_PROVIDER:-openai}
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://fake-llm:8090/v1}
+      LLM_MODEL: ${LLM_MODEL:-fake-triage}
+      LLM_API_KEY: ${LLM_API_KEY:-unused}
+      USER_RATE_LIMIT: ${USER_RATE_LIMIT:-120}
+      TRUST_PROXY_HOPS: "1"
+    depends_on:
+      disputes: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      fake-llm: { condition: service_started }
+
+  web:
+    build: ./web
+    image: arbiter/web:local
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp", "/var/cache/nginx"]
+    ports: ["3000:8080"]
+    depends_on: [gateway]
+
+volumes:
+  mongo-data:

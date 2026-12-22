@@ -1,0 +1,21 @@
+{
+  "name": "arbiter-gateway",
+  "version": "1.0.0",
+  "description": "API gateway / BFF for Arbiter: JWT auth, Redis rate limiting and caching, and LLM dispute triage with PII redaction, schema validation, retries, a circuit breaker and a rules fallback. No runtime dependencies.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning src/main.ts",
+    "test": "node --disable-warning=ExperimentalWarning --test --test-concurrency=1 \"tests/**/*.test.ts\"",
+    "typecheck": "tsc -p tsconfig.json",
+    "fake-llm": "node --disable-warning=ExperimentalWarning scripts/fake-llm.ts"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.5",
+    "typescript": "7.0.2"
+  }
+}

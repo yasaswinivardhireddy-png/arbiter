@@ -1,0 +1,30 @@
+spring:
+  application:
+    name: disputes-service
+  data:
+    mongodb:
+      uri: ${MONGODB_URI:mongodb://localhost:27017/arbiter}
+  jackson:
+    default-property-inclusion: non_null
+    serialization:
+      write-dates-as-timestamps: false
+  threads:
+    virtual:
+      enabled: true
+
+server:
+  port: ${PORT:8081}
+  shutdown: graceful
+
+arbiter:
+  service-token: ${SERVICE_TOKEN:dev-service-token-change-me}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true

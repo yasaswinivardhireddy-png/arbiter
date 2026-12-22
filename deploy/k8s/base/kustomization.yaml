@@ -1,0 +1,27 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: arbiter
+labels:
+  - pairs:
+      app.kubernetes.io/part-of: arbiter
+resources:
+  - namespace.yaml
+  - mongo.yaml
+  - redis.yaml
+  - disputes-service.yaml
+  - gateway.yaml
+  - web.yaml
+  - network-policies.yaml
+configMapGenerator:
+  - name: arbiter-env
+    literals:
+      - MONGODB_URI=mongodb://mongo-0.mongo:27017/arbiter
+      - DISPUTES_URL=http://disputes-service:8081
+      - REDIS_URL=redis://redis:6379
+      - LLM_PROVIDER=openai
+      - LLM_BASE_URL=https://api.openai.com/v1
+      - LLM_MODEL=gpt-4o-mini
+      - LLM_TIMEOUT_MS=8000
+      - LLM_MIN_CONFIDENCE=0.5
+      # Only the nginx edge sits in front of the gateway.
+      - TRUST_PROXY_HOPS=1

@@ -1,0 +1,74 @@
+# OpenAI-compatible test double (gateway/scripts/fake-llm.ts), so CI never calls a paid model.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fake-llm
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: fake-llm
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: fake-llm
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: fake-llm
+          image: arbiter/gateway:local
+          command: ["node", "--disable-warning=ExperimentalWarning", "scripts/fake-llm.ts"]
+          env:
+            - name: PORT
+              value: "8090"
+          ports:
+            - name: http
+              containerPort: 8090
+          resources:
+            requests:
+              cpu: 20m
+              memory: 48Mi
+            limits:
+              memory: 128Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: fake-llm
+spec:
+  selector:
+    app.kubernetes.io/name: fake-llm
+  ports:
+    - name: http
+      port: 8090
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: fake-llm-from-gateway
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: fake-llm
+  policyTypes: ["Ingress"]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: gateway
+      ports:
+        - port: 8090
+          protocol: TCP
